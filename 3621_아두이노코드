@@ -1,0 +1,128 @@
+#include <Servo.h>
+
+Servo servo9;
+Servo servo10;
+Servo servo11;
+
+const int flex1 = A0;
+const int flex2 = A1;
+const int flex3 = A2;
+
+int baseline1;
+int baseline2;
+int baseline3;
+
+int lastAngle9 = 130;
+int lastAngle11 = 80;
+int lastAngle10 = 90;
+
+int prevVal1, prevVal2, prevVal3;
+
+int readFlex(int pin) {
+  long sum = 0;
+  for (int i = 0; i < 3; i++) {
+    sum += analogRead(pin);
+  }
+  return sum / 3;
+}
+
+void setup() {
+  Serial.begin(9600);
+
+  servo9.attach(9);
+  servo10.attach(10);
+  servo11.attach(11);
+
+  servo9.write(130);
+  servo10.write(90);
+  servo11.write(80);
+
+  delay(3000);
+
+  baseline1 = readFlex(flex1);
+  baseline2 = readFlex(flex2);
+  baseline3 = readFlex(flex3);
+
+  prevVal1 = baseline1;
+  prevVal2 = baseline2;
+  prevVal3 = baseline3;
+
+  Serial.println("기준값 설정 완료");
+  Serial.print("B1="); Serial.println(baseline1);
+  Serial.print("B2="); Serial.println(baseline2);
+  Serial.print("B3="); Serial.println(baseline3);
+}
+
+void loop() {
+  int val1 = readFlex(flex1);
+  int val2 = readFlex(flex2);
+  int val3 = readFlex(flex3);
+
+  // 급변 감지 (노이즈/접촉불량 의심)
+  bool glitch1 = abs(val1 - prevVal1) > 40;
+  bool glitch2 = abs(val2 - prevVal2) > 40;
+  bool glitch3 = abs(val3 - prevVal3) > 40;
+
+  if (glitch1) val1 = prevVal1;
+  if (glitch2) val2 = prevVal2;
+  if (glitch3) val3 = prevVal3;
+
+  prevVal1 = val1;
+  prevVal2 = val2;
+  prevVal3 = val3;
+
+  // 집게
+  int angle10;
+  if (val2 > baseline2 + 30) {
+    angle10 = 110;
+  } else if (val2 < baseline2 + 15) {
+    angle10 = 90;
+  } else {
+    angle10 = lastAngle10;
+  }
+
+  if (angle10 != lastAngle10) {
+    servo10.write(angle10);
+    lastAngle10 = angle10;
+  }
+
+  // 데드존
+  if (abs(val1 - baseline1) < 10) val1 = baseline1;
+  if (abs(val3 - baseline3) < 10) val3 = baseline3;
+
+  int angle9 = map(val1, baseline1, baseline1 + 60, 130, 170);
+  angle9 = constrain(angle9, 130, 170);
+
+  int angle11 = map(val3, baseline3, baseline3 + 55, 80, 150);
+  angle11 = constrain(angle11, 80, 150);
+
+  if (abs(angle9 - lastAngle9) >= 2) {
+    servo9.write(angle9);
+    lastAngle9 = angle9;
+  }
+
+  if (abs(angle11 - lastAngle11) >= 2) {
+    servo11.write(angle11);
+    lastAngle11 = angle11;
+  }
+
+
+  //결과 출력
+  Serial.print("A0=");
+  Serial.print(val1);
+  Serial.print(glitch1 ? "(G!)" : "");
+  Serial.print("  A1=");
+  Serial.print(val2);
+  Serial.print(glitch2 ? "(G!)" : "");
+  Serial.print("  A2=");
+  Serial.print(val3);
+  Serial.print(glitch3 ? "(G!)" : "");
+  Serial.print("  | angle9=");
+  Serial.print(angle9);
+  Serial.print("  angle10=");
+  Serial.print(angle10);
+  Serial.print("  angle11=");
+  Serial.println(angle11);
+
+  delay(15);
+}
