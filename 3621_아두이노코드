@@ -9,7 +9,7 @@ const int flex2 = A1;
 const int flex3 = A2;
 
 int baseline1;
-int baseline2;
+int baseline2 = 530;  // 집게는 고정값 사용
 int baseline3;
 
 int lastAngle9 = 130;
@@ -18,12 +18,16 @@ int lastAngle10 = 90;
 
 int prevVal1, prevVal2, prevVal3;
 
+int glitchCount1 = 0;
+int glitchCount2 = 0;
+int glitchCount3 = 0;
+
 int readFlex(int pin) {
   long sum = 0;
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < 20; i++) {
     sum += analogRead(pin);
   }
-  return sum / 3;
+  return sum / 20;
 }
 
 void setup() {
@@ -40,7 +44,6 @@ void setup() {
   delay(3000);
 
   baseline1 = readFlex(flex1);
-  baseline2 = readFlex(flex2);
   baseline3 = readFlex(flex3);
 
   prevVal1 = baseline1;
@@ -58,20 +61,39 @@ void loop() {
   int val2 = readFlex(flex2);
   int val3 = readFlex(flex3);
 
-  // 급변 감지 (노이즈/접촉불량 의심)
   bool glitch1 = abs(val1 - prevVal1) > 40;
   bool glitch2 = abs(val2 - prevVal2) > 40;
   bool glitch3 = abs(val3 - prevVal3) > 40;
 
-  if (glitch1) val1 = prevVal1;
-  if (glitch2) val2 = prevVal2;
-  if (glitch3) val3 = prevVal3;
+  if (glitch1) {
+    glitchCount1++;
+    if (glitchCount1 < 5) val1 = prevVal1;
+    else glitchCount1 = 0;
+  } else {
+    glitchCount1 = 0;
+  }
+
+  if (glitch2) {
+    glitchCount2++;
+    if (glitchCount2 < 5) val2 = prevVal2;
+    else glitchCount2 = 0;
+  } else {
+    glitchCount2 = 0;
+  }
+
+  if (glitch3) {
+    glitchCount3++;
+    if (glitchCount3 < 5) val3 = prevVal3;
+    else glitchCount3 = 0;
+  } else {
+    glitchCount3 = 0;
+  }
 
   prevVal1 = val1;
   prevVal2 = val2;
   prevVal3 = val3;
 
-  // 집게
+  // 집게: 고정 baseline 기준 히스테리시스
   int angle10;
   if (val2 > baseline2 + 30) {
     angle10 = 110;
@@ -86,7 +108,6 @@ void loop() {
     lastAngle10 = angle10;
   }
 
-  // 데드존
   if (abs(val1 - baseline1) < 10) val1 = baseline1;
   if (abs(val3 - baseline3) < 10) val3 = baseline3;
 
@@ -106,8 +127,6 @@ void loop() {
     lastAngle11 = angle11;
   }
 
-
-  //결과 출력
   Serial.print("A0=");
   Serial.print(val1);
   Serial.print(glitch1 ? "(G!)" : "");
