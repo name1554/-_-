@@ -93,7 +93,7 @@ void loop() {
   prevVal2 = val2;
   prevVal3 = val3;
 
-  // 집게: 고정 baseline 기준 히스테리시스
+  // 집게
   int angle10;
   if (val2 > baseline2 + 30) {
     angle10 = 110;
